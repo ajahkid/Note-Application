@@ -58,12 +58,28 @@ Milestone 01; notes are not automatically transferred between the versions.
 The file is ignored by Git when running from the project root or milestone
 folder.
 
-## Planned milestones
+## Milestone 05: Web API
 
-- **Milestone 03:** Separate the console, services, and data access; add users
-  and owner-specific notes.
-- **Milestone 04:** Replace JSON storage with a relational database and show
-  the relationship between users and notes.
-- **Milestone 05:** Add an ASP.NET Core Web API for managing notes.
+This version exposes the note application through an ASP.NET Core Web API.
+It stores notes in SQLite and uses controller actions for HTTP CRUD operations.
+Create and update requests require a title and content. Swagger UI provides
+documentation and a way to test the API.
 
-These milestones will be added as they are built and tested.
+### How to run
+
+Install the .NET 10 SDK. Open a terminal in the project root and run:
+
+```powershell
+cd Milestone05_WebAPI
+dotnet run
+```
+
+Open the Swagger URL printed in the terminal. The API endpoints are:
+
+- `GET /api/notes`
+- `GET /api/notes/{id}`
+- `POST /api/notes`
+- `PUT /api/notes/{id}`
+- `DELETE /api/notes/{id}`
+
+The database is saved in `Milestone05_WebAPI/notes.db`.
