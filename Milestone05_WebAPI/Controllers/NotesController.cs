@@ -1,102 +1,97 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Milestone05_WebAPI.Data;
 using Milestone05_WebAPI.Dtos;
-using Milestone05_WebAPI.Models;
+using Milestone05_WebAPI.Services;
 
 namespace Milestone05_WebAPI.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/notes")]
 public class NotesController : ControllerBase
 {
-    private readonly NoteDbContext _context;
+    private readonly INoteService _noteService;
 
-    public NotesController(NoteDbContext context)
+    public NotesController(INoteService noteService)
     {
-        _context = context;
+        _noteService = noteService;
     }
 
     [HttpGet]
-    public async Task<ActionResult<List<Note>>> GetAll()
+    public async Task<ActionResult<List<NoteResponse>>> GetAll()
     {
-        List<Note> notes = await _context.Notes
-            .OrderBy(note => note.Id)
-            .ToListAsync();
+        return Ok(await _noteService.GetAllAsync(GetUserId()));
+    }
 
-        return Ok(notes);
+    [HttpGet("statistics")]
+    public async Task<ActionResult<NoteStatisticsResponse>> GetStatistics()
+    {
+        return Ok(await _noteService.GetStatisticsAsync(GetUserId()));
     }
 
     [HttpGet("{id}")]
-    public async Task<ActionResult<Note>> GetById(int id)
+    public async Task<ActionResult<NoteResponse>> GetById(int id)
     {
-        Note? note = await _context.Notes.FindAsync(id);
-
-        if (note == null)
-        {
-            return NotFound();
-        }
-
-        return Ok(note);
+        OperationResult<NoteResponse> result = await _noteService.GetByIdAsync(id, GetUserId());
+        return ToActionResult(result);
     }
 
     [HttpPost]
-    public async Task<ActionResult<Note>> Create(NoteRequest request)
+    public async Task<ActionResult<NoteResponse>> Create(NoteRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) ||
-            string.IsNullOrWhiteSpace(request.Content))
+        OperationResult<NoteResponse> result = await _noteService.CreateAsync(request, GetUserId());
+        if (result.Status == OperationStatus.Success)
         {
-            return BadRequest("Title and content are required.");
+            return CreatedAtAction(nameof(GetById), new { id = result.Value!.Id }, result.Value);
         }
 
-        Note note = new Note
-        {
-            Title = request.Title.Trim(),
-            Content = request.Content.Trim()
-        };
-
-        _context.Notes.Add(note);
-        await _context.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetById), new { id = note.Id }, note);
+        return ToActionResult(result);
     }
 
     [HttpPut("{id}")]
-    public async Task<ActionResult<Note>> Update(int id, NoteRequest request)
+    public async Task<ActionResult<NoteResponse>> Update(int id, NoteRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) ||
-            string.IsNullOrWhiteSpace(request.Content))
-        {
-            return BadRequest("Title and content are required.");
-        }
-
-        Note? note = await _context.Notes.FindAsync(id);
-
-        if (note == null)
-        {
-            return NotFound();
-        }
-
-        note.Title = request.Title.Trim();
-        note.Content = request.Content.Trim();
-        await _context.SaveChangesAsync();
-
-        return Ok(note);
+        OperationResult<NoteResponse> result =
+            await _noteService.UpdateAsync(id, request, GetUserId());
+        return ToActionResult(result);
     }
 
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        Note? note = await _context.Notes.FindAsync(id);
+        OperationResult<bool> result = await _noteService.DeleteAsync(id, GetUserId());
+        if (result.Status == OperationStatus.Success)
+        {
+            return NoContent();
+        }
 
-        if (note == null)
+        return ToActionResult(result);
+    }
+
+    private int GetUserId()
+    {
+        string? userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.Parse(userId!);
+    }
+
+    private ActionResult ToActionResult<T>(OperationResult<T> result)
+    {
+        if (result.Status == OperationStatus.NotFound)
         {
             return NotFound();
         }
 
-        _context.Notes.Remove(note);
-        await _context.SaveChangesAsync();
+        if (result.Status == OperationStatus.Forbidden)
+        {
+            return Forbid();
+        }
 
-        return NoContent();
+        if (result.Status == OperationStatus.Invalid)
+        {
+            return BadRequest(new { message = "The note fields or category are invalid." });
+        }
+
+        return Ok(result.Value);
     }
 }

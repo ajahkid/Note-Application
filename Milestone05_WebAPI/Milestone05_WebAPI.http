@@ -1,6 +1,43 @@
 @Milestone05_WebAPI_HostAddress = http://localhost:5265
+@token = paste-login-token-here
 
-GET {{Milestone05_WebAPI_HostAddress}}/weatherforecast/
-Accept: application/json
+### Register a user
+POST {{Milestone05_WebAPI_HostAddress}}/api/auth/register
+Content-Type: application/json
 
-###
+{
+  "username": "student1",
+  "password": "NotePass123"
+}
+
+### Log in and copy the token from the response
+POST {{Milestone05_WebAPI_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "student1",
+  "password": "NotePass123"
+}
+
+### List note categories
+GET {{Milestone05_WebAPI_HostAddress}}/api/categories
+Authorization: Bearer {{token}}
+
+### Create a note (categoryId 1=Personal, 2=School, 3=Work)
+POST {{Milestone05_WebAPI_HostAddress}}/api/notes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Programming class",
+  "content": "Review the EF Core relationship examples.",
+  "categoryId": 2
+}
+
+### List the signed-in user's notes
+GET {{Milestone05_WebAPI_HostAddress}}/api/notes
+Authorization: Bearer {{token}}
+
+### View note statistics for the signed-in user
+GET {{Milestone05_WebAPI_HostAddress}}/api/notes/statistics
+Authorization: Bearer {{token}}

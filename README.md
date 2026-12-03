@@ -58,28 +58,45 @@ Milestone 01; notes are not automatically transferred between the versions.
 The file is ignored by Git when running from the project root or milestone
 folder.
 
-## Milestone 05: Web API
+## Milestone 05: Final Backend API
 
-This version exposes the note application through an ASP.NET Core Web API.
-It stores notes in SQLite and uses controller actions for HTTP CRUD operations.
-Create and update requests require a title and content. Swagger UI provides
-documentation and a way to test the API.
+The final version is an ASP.NET Core Web API using SQL Server LocalDB, Entity
+Framework Core migrations, ASP.NET Core Identity, and JWT authentication. Its
+layers are Controllers, Services, Repositories, EF Core, and the database.
+Users register and log in, then manage only their own notes. Identity stores
+password hashes; passwords are never saved as plain text.
 
-### How to run
+The database has three domain entities: Users, Notes, and Categories. A user
+can own many notes, and each note belongs to a seeded category. The initial
+migration seeds Personal, School, and Work categories.
 
-Install the .NET 10 SDK. Open a terminal in the project root and run:
+### Setup and run
+
+Install the .NET 10 SDK and SQL Server LocalDB. In a terminal at the project
+root, configure a private signing key for local development:
 
 ```powershell
 cd Milestone05_WebAPI
+dotnet user-secrets init
+$secret = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+dotnet user-secrets set "Jwt:Key" $secret
+dotnet ef database update
 dotnet run
 ```
 
-Open the Swagger URL printed in the terminal. The API endpoints are:
+The API also applies migrations on startup. Open the Swagger URL printed in
+the terminal. Register and log in using `/api/auth/register` and
+`/api/auth/login`. Copy the returned token and click **Authorize** in Swagger
+to try protected endpoints.
 
-- `GET /api/notes`
-- `GET /api/notes/{id}`
-- `POST /api/notes`
-- `PUT /api/notes/{id}`
-- `DELETE /api/notes/{id}`
+Main endpoints:
 
-The database is saved in `Milestone05_WebAPI/notes.db`.
+- `POST /api/auth/register` and `POST /api/auth/login`
+- `GET /api/categories`
+- `GET /api/notes`, `GET /api/notes/{id}`
+- `POST /api/notes`, `PUT /api/notes/{id}`, `DELETE /api/notes/{id}`
+- `GET /api/notes/statistics`
+
+Create/update note requests require `title`, `content`, and a valid `categoryId`.
+The API returns `401` when authentication is missing or invalid, `403` when a
+user tries to access another user's note, and the appropriate CRUD status codes.
